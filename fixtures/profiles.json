@@ -1,7 +1,9 @@
 {
   "scannerProfiles": {
     "dock-a": {
-      "calibration": "c7",
+      "calibration": "c8",
+      "priorCalibration": "c7",
+      "equivalentCalibrationPairs": [],
       "areas": [
         "left-door",
         "rear-panel",
