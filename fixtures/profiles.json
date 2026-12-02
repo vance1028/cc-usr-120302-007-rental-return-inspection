@@ -1,0 +1,56 @@
+{
+  "scannerProfiles": {
+    "dock-a": {
+      "calibration": "c7",
+      "areas": [
+        "left-door",
+        "rear-panel",
+        "rear-wheel"
+      ],
+      "qualityFloor": 0.8
+    },
+    "wand": {
+      "calibration": "w2",
+      "areas": [
+        "rear-panel",
+        "rear-wheel"
+      ],
+      "qualityFloor": 0.7
+    }
+  },
+  "orders": {
+    "rental-out": {
+      "vehicle": "car-31",
+      "depositMinor": 120000,
+      "evidenceUntilMs": 180000,
+      "departure": "scan-out-31"
+    },
+    "rental-next": {
+      "vehicle": "car-31",
+      "pickupWindow": [
+        120000,
+        155000
+      ],
+      "minimumClass": "compact"
+    }
+  },
+  "stock": {
+    "car-52": {
+      "class": "compact",
+      "availableAfterMs": 145000,
+      "cleanMs": 6000
+    }
+  },
+  "inspection": {
+    "operationalAreas": [
+      "rear-wheel"
+    ],
+    "bodyAreas": [
+      "left-door",
+      "rear-panel"
+    ],
+    "washRetains": [
+      "rear-wheel"
+    ]
+  }
+}
