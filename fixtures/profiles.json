@@ -14,6 +14,7 @@
     "wand": {
       "calibration": "w2",
       "areas": [
+        "left-door",
         "rear-panel",
         "rear-wheel"
       ],
@@ -37,6 +38,10 @@
     }
   },
   "stock": {
+    "car-31": {
+      "class": "compact",
+      "cleanMs": 8000
+    },
     "car-52": {
       "class": "compact",
       "availableAfterMs": 145000,
@@ -53,6 +58,7 @@
     ],
     "washRetains": [
       "rear-wheel"
-    ]
+    ],
+    "supplementLeadMs": 20000
   }
 }

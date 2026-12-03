@@ -8,6 +8,7 @@
   },
   "scripts": {
     "check": "node tools/inspect-capture.mjs",
+    "scenario": "node tools/run-scenario.mjs",
     "test": "node --test"
   }
 }

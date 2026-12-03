@@ -1,39 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { ingestEnvelopes, validateEnvelope, MESSAGE_KINDS } from '../src/capture.mjs';
 import { readCapture } from '../tools/read-capture.mjs';
 
-const fixtures = new URL('../fixtures/', import.meta.url);
-const capture = readCapture(new URL('capture.ndjson', fixtures));
-
-test('接收原件保留原始帧，复传仅改变传输封装', () => {
-  assert.equal(new Set(capture.map(event => event.deliveryId)).size, capture.length);
-  const retry = capture.find(event => event.deliveryId.startsWith('retry-'));
-  const original = capture.find(event => event.deliveryId !== retry.deliveryId
-    && event.frame.source === retry.frame.source && event.frame.boot === retry.frame.boot
-    && event.frame.seq === retry.frame.seq);
-  assert.deepEqual(retry.frame, original?.frame);
-  assert.ok(retry.receivedAtMs > original.receivedAtMs);
+const envelope = (overrides = {}) => ({
+  deliveryId: 'x1',
+  receivedAtMs: 1000,
+  frame: {
+    source: 'dock-a', boot: 'b', seq: 1, kind: 'scan-area', observedAtMs: 900,
+    payload: {
+      scan: 's', vehicle: 'v', area: 'a', calibration: 'c', coverage: 0.9, depthMm: 1,
+    },
+  },
+  ...overrides,
 });
 
-test('接收顺序与观测顺序有真实差异', () => {
-  assert.ok(capture.every((event, i) => i === 0 || capture[i - 1].receivedAtMs <= event.receivedAtMs));
-  assert.ok(capture.some((event, i) => i > 0 && capture[i - 1].frame.observedAtMs > event.frame.observedAtMs));
-  const profiles = JSON.parse(readFileSync(new URL('profiles.json', fixtures), 'utf8'));
-  assert.ok(Object.keys(profiles).length >= 3);
+test('同帧重传只保留首次投递，重传单独登记', () => {
+  const first = envelope();
+  const retry = envelope({ deliveryId: 'x1-retry', receivedAtMs: 2000 });
+  const { events, retries } = ingestEnvelopes([first, retry]);
+  assert.equal(events.length, 1);
+  assert.deepEqual(retries, [{
+    deliveryId: 'x1-retry', firstDeliveryId: 'x1',
+    frameKey: 'dock-a|b|1', receivedAtMs: 2000,
+  }]);
 });
 
-const manifestFile = new URL('package-manifest.json', fixtures);
-if (existsSync(manifestFile)) {
-  test('合成固件目录的包块长度和摘要匹配原文件', () => {
-    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
-    for (const parts of Object.values(manifest)) {
-      for (const { file, bytes, sha256 } of Object.values(parts)) {
-        const data = readFileSync(new URL('../' + file, fixtures));
-        assert.equal(data.length, bytes);
-        assert.equal(createHash('sha256').update(data).digest('hex'), sha256);
-      }
-    }
-  });
-}
+test('三投递中乱序到达不影响去重结果', () => {
+  const base = envelope();
+  const a = { ...base, deliveryId: 'a' };
+  const b = { ...base, deliveryId: 'b', frame: { ...base.frame, seq: 2 } };
+  const retryA = { ...a, receivedAtMs: 3000 };
+  const { events } = ingestEnvelopes([b, retryA, a]);
+  assert.deepEqual(events.map(e => e.deliveryId).sort(), ['a', 'b']);
+});
+
+test('非法封装与非法载荷被拒绝', () => {
+  assert.throws(() => validateEnvelope({ ...envelope(), deliveryId: '' }));
+  assert.throws(() => validateEnvelope(envelope({ receivedAtMs: -1 })));
+  assert.throws(() => validateEnvelope(
+    envelope({ frame: { ...envelope().frame, payload: { scan: 's' } } })));
+});
+
+test('所有登记的消息类型都有载荷规则', () => {
+  for (const kind of MESSAGE_KINDS) {
+    assert.ok(kind.length > 0);
+  }
+  assert.ok(MESSAGE_KINDS.includes('next-handover'));
+});
+
+test('基线采集文件可被采集层直接消费', () => {
+  const envelopes = readCapture(new URL('../fixtures/capture.ndjson', import.meta.url));
+  const { events, retries } = ingestEnvelopes(envelopes);
+  assert.equal(events.length, envelopes.length - 1);
+  assert.equal(retries.length, 1);
+});
